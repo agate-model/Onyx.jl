@@ -1,5 +1,8 @@
 # Onyx.jl
 
+[![Build Status](https://github.com/agate-model/Onyx.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/agate-model/Onyx.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![codecov](https://codecov.io/gh/agate-model/Onyx.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/agate-model/Onyx.jl)
+
 A size-structured nitrogen–phytoplankton–zooplankton–detritus ecosystem model built with [Agate.jl](https://github.com/agate-model/Agate.jl).
 
 Onyx provides the scientific definition, model construction, and recipe replay. Agate supplies the shared construction and compilation machinery.
