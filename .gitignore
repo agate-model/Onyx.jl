@@ -2,5 +2,5 @@
 /.DS_Store
 /coverage/
 /test/Manifest.toml
-*.jl.cov
+*.cov
 *.jl.mem
