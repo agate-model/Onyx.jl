@@ -15,8 +15,8 @@ family_id(::OnyxFamily) = :Onyx
 plankton_roles(::OnyxFamily) = (phytoplankton=:P, zooplankton=:Z)
 
 const DEFAULT_SIZE_STRUCTURE = (
-    phytoplankton=(P=(n=2, min_esd=2, max_esd=10, spacing=:log),),
-    zooplankton=(Z=(n=2, min_esd=20, max_esd=100, spacing=:linear),),
+    phytoplankton=(P=[2.0, 10.0],),
+    zooplankton=(Z=[20.0, 100.0],),
 )
 
 const ONYX_COMPONENTS = (

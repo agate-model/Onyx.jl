@@ -29,107 +29,58 @@ using Oceananigans.Biogeochemistry:
     end
 
     @testset "Onyx size structure" begin
-        phyto_diameters = [2.0, 10.0]
-        zoo_diameters = [20.0, 100.0]
+        grid = dummy_grid(Float32)
+        defaults = Onyx.construct(; grid)
+        @test plankton_diameters(defaults) == Float32[2, 10, 20, 100]
 
-        default_size_structure = Onyx.construct(;
+        # Explicit sizes preserve the former default diameter endpoints.
+        reordered = Onyx.construct(;
             size_structure=(;
-                phytoplankton=(P=phyto_diameters,),
-                zooplankton=(Z=zoo_diameters,),
+                phytoplankton=(P=[10.0, 2.0],),
+                zooplankton=(Z=[100.0, 20.0],),
             ),
-            grid=dummy_grid(Float32),
+            grid,
         )
-        @test required_biogeochemical_tracers(default_size_structure) ==
-            (:N, :D, :P_1, :P_2, :Z_1, :Z_2)
+        @test reordered.parameters == defaults.parameters
 
-        unsized = (;
-            phytoplankton=(P=(n=0,),),
-            zooplankton=(Z=(n=0,),),
+        # Omitted roles inherit their intrinsic default PFT sizes.
+        partial = Onyx.construct(;
+            size_structure=(zooplankton=(Z=[30.0],),), grid
         )
-        allometric_message = argument_error_message(() -> Onyx.construct(;
-            size_structure=unsized, grid=dummy_grid(Float32)
-        ))
-        @test occursin("maximum_growth_rate", allometric_message)
-        @test occursin("no diameter metadata", allometric_message)
+        @test required_biogeochemical_tracers(partial) ==
+            (:N, :D, :P_1, :P_2, :Z_1)
+        @test plankton_diameters(partial) == Float32[2, 10, 30]
 
-        palatability_message = argument_error_message(() -> Onyx.construct(;
-            size_structure=unsized,
-            grid=dummy_grid(Float32),
-            parameters=(;
-                maximum_growth_rate=(P=2 / day,),
-                nutrient_half_saturation=(P=0.2,),
-                maximum_predation_rate=(Z=1 / day,),
-            ),
-        ))
-        @test occursin("AllometricPalatability", palatability_message)
-        @test occursin("diameter metadata for SizeClass", palatability_message)
-
-        unsized_bgc = Onyx.construct(;
-            size_structure=unsized,
-            grid=dummy_grid(Float32),
-            parameters=(;
-                maximum_growth_rate=(P=2 / day,),
-                nutrient_half_saturation=(P=0.2,),
-                maximum_predation_rate=(Z=1 / day,),
-                palatability_matrix=reshape(Float32[0.5], 1, 1),
-            ),
-        )
-        @test required_biogeochemical_tracers(unsized_bgc) == (:N, :D, :P, :Z)
-        @test plankton_diameters(unsized_bgc) == [nothing, nothing]
-
-        mixed_bgc = Onyx.construct(;
-            size_structure=(;
-                phytoplankton=(plain=(n=0,), sized=(n=1, min_esd=5.0, max_esd=5.0, spacing=:log)),
-                zooplankton=(Z=[20.0],),
-            ),
-            grid=dummy_grid(Float32),
-            parameters=(;
-                maximum_growth_rate=(plain=2 / day,),
-                nutrient_half_saturation=(plain=0.2,),
-                palatability_matrix=reshape(Float32[0.5, 0.5], 1, 2),
-            ),
-        )
-        @test required_biogeochemical_tracers(mixed_bgc) ==
-              (:N, :D, :plain, :sized_1, :Z_1)
-        @test mixed_bgc.parameters.maximum_growth_rate[1] ≈ Float32(2 / day)
-        @test isfinite(mixed_bgc.parameters.maximum_growth_rate[2])
-        @test plankton_diameters(mixed_bgc) == [nothing, Float32(5), Float32(20)]
-
-        named = Onyx.construct(;
-            size_structure=onyx_named_size_structure(), grid=dummy_grid(Float32)
-        )
-        tracers = required_biogeochemical_tracers(named)
-        @test tracers == (
-            :N,
-            :D,
-            :diat_1,
-            :diat_2,
-            :diat_3,
-            :dino_1,
-            :dino_2,
-            :mesozoo_1,
-            :microzoo_1,
-            :microzoo_2,
+        named = Onyx.construct(; size_structure=onyx_named_size_structure(), grid)
+        @test required_biogeochemical_tracers(named) == (
+            :N, :D, :diat_1, :diat_2, :diat_3, :dino_1, :dino_2,
+            :mesozoo_1, :microzoo_1, :microzoo_2,
         )
         @test size(named.parameters.palatability_matrix) == (3, 5)
         @test named.parameters.assimilation_matrix == fill(Float32(0.32), 3, 5)
 
+        # A zero PFT or role removes it; the other groups are retained.
+        without_dino = Onyx.construct(;
+            size_structure=(phytoplankton=(diat=[2.0], dino=0),), grid
+        )
+        @test required_biogeochemical_tracers(without_dino) ==
+            (:N, :D, :diat_1, :Z_1, :Z_2)
+        without_zoo = Onyx.construct(; size_structure=(zooplankton=0,), grid)
+        @test required_biogeochemical_tracers(without_zoo) ==
+            (:N, :D, :P_1, :P_2)
+
         invalid_size_structures = (
             1,
-            (; phytoplankton=(diat=[2.0],)),
-            (;
-                phytoplankton=(diat=[2.0],),
-                zooplankton=(microzoo=[30.0],),
-                detritus=(small=[1.0],),
-            ),
-            (; phytoplankton=[2.0], zooplankton=(microzoo=[30.0],)),
-            (; phytoplankton=(;), zooplankton=(microzoo=[30.0],)),
-            (; phytoplankton=(shared=[2.0],), zooplankton=(shared=[30.0],)),
-            (; phytoplankton=(diat=Float64[],), zooplankton=(microzoo=[30.0],)),
-            (; phytoplankton=(diat=(n=0, min_esd=1.0, max_esd=2.0, spacing=:log),), zooplankton=(microzoo=[30.0],)),
+            (; plankton=(P=[2.0],)),
+            (; phytoplankton=(diat=[2.0],), detritus=(small=[1.0],)),
+            (; phytoplankton=[2.0]),
+            (; phytoplankton=(P=Float64[],)),
+            (; phytoplankton=(P=[0.0],)),
+            (; phytoplankton=(P=(n=0,),)),
+            (; phytoplankton=(diat=[2.0],), zooplankton=(diat=[30.0],)),
         )
         for size_structure in invalid_size_structures
-            @test_throws ArgumentError Onyx.construct(; size_structure)
+            @test_throws ArgumentError Onyx.construct(; size_structure, grid)
         end
     end
 

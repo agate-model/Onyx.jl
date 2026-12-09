@@ -39,15 +39,12 @@ During construction, plankton size (diameter) is used to resolve trait-based par
 vectors and interaction matrices (e.g. palatability and assimilation efficiency). Interaction
 matrices may be overridden explicitly through `parameters`.
 
-Each PFT size structure may be a NamedTuple range, for example
-`(n=3, min_esd=1, max_esd=10, spacing=:log)`, or an explicit
-diameter vector such as `[1.0, 3.2, 10.0]`; explicit vectors are canonicalized by ascending
-diameter before SizeClass identities are assigned. At this high-level constructor boundary,
-`(n=0,)` means that the PFT realizes one implicit SizeClass, named by the PFT, without
-diameter metadata; `n=1` still means one explicit SizeClass with a defined diameter. PFTs
-are supplied as `size_structure=(phytoplankton=(...), zooplankton=(...))`; PFT mapping order
-is canonicalized by identity rather than authored key order. Explicit SizeClasses use
-`<pft>_<index>` identities, such as `P_1` or `diat_1`.
+Specify PFT sizes as explicit diameter vectors in micrometres, for example
+`P=[2.0, 5.0, 10.0]`. Diameters are sorted before SizeClass identities are assigned.
+`size_structure` maps the roles `phytoplankton` and `zooplankton` to named PFTs;
+unspecified roles inherit their defaults. Use `P=0` to omit an individual PFT or
+`zooplankton=0` to omit a complete role. Every present PFT needs at least one
+positive diameter. SizeClasses are named `<pft>_<index>`, such as `P_1` and `diat_1`.
 
 Keywords
 --------
@@ -101,7 +98,7 @@ end
 """
     construct(recipe::Construction.ModelRecipe; grid=BoxModelGrid(), arch=nothing, scalar_type=nothing) -> bgc
 
-Replay a Onyx recipe in the supplied runtime environment.
+Replay an Onyx recipe in the supplied runtime environment.
 """
 function construct(
     recipe::Construction.ModelRecipe; grid=BoxModelGrid(), arch=nothing, scalar_type=nothing
