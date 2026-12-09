@@ -14,18 +14,31 @@ jobs:
         julia-version: ['min', '1']
     steps:
       - uses: actions/checkout@v4
+
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.julia-version }}
+
       - uses: julia-actions/cache@v2
+
       - name: Use Agate v0.19 development source
-        run: julia --project=. -e 'using Pkg; Pkg.develop(Pkg.PackageSpec(; url="https://github.com/agate-model/Agate.jl", rev="main"))'
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.add(Pkg.PackageSpec(
+                url="https://github.com/agate-model/Agate.jl",
+                rev="main",
+            ))
+          '
+
       - name: Test against Agate v0.19 source
         uses: julia-actions/julia-runtest@v1
         with:
           coverage: ${{ matrix.julia-version == '1' }}
+
       - uses: julia-actions/julia-processcoverage@v1
         if: matrix.julia-version == '1'
+
       - uses: codecov/codecov-action@v5
         if: matrix.julia-version == '1'
         with:
